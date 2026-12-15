@@ -1,0 +1,13 @@
+.venv/
+tools/
+models/
+third_party/
+library/
+__pycache__/
+*.pyc
+.pytest_cache/
+eval/out/
+*.mp3
+*.wav
+*.flac
+!tests/fixtures/*.wav

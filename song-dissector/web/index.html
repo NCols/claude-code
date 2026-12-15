@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Song Dissector</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/web/css/app.css">
+</head>
+<body>
+<header id="topbar">
+  <a href="#/library" class="brand">◆ Song Dissector</a>
+  <nav>
+    <a href="#/library" data-nav="library">Library</a>
+    <a href="#/compare" data-nav="compare">Compare</a>
+  </nav>
+  <label class="btn primary" id="open-btn">Open audio…<input type="file" id="file-input" accept="audio/*,.mp3,.wav,.flac,.aiff,.ogg,.m4a" hidden></label>
+  <span id="ml-status" class="muted small"></span>
+</header>
+<main id="view"></main>
+<div id="drop-overlay"><div>Drop an audio file to analyze</div></div>
+<div id="toast"></div>
+<script type="module" src="/web/js/main.js"></script>
+</body>
+</html>
