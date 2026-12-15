@@ -159,7 +159,7 @@ class Harmony(Module):
     title = "Key & harmony"
     deps = ("separation", "tempo")
     corrections = ("key",)
-    version = "6"
+    version = "7"
 
     def default_params(self, preset):
         return {"hop": 2048, "stay_beat": 0.97, "stay_downbeat": 0.7, "bass_weight": 0.6, "softmax_temp": 0.06,
@@ -210,7 +210,6 @@ class Harmony(Module):
         second = next(k for k in ks if (k[1], k[2]) != (tonic, minor))
         conf = float(np.clip((score - second[0]) * 4 + (score - 0.5), 0, 1))
         mode, mode_scores, mode_conf = refine_mode(pcp, tonic, minor)
-        rel_cand = rel[0] if rel else None
         corr = ctx.corrections.get("key") if ctx.corrections else None
         overridden = False
         if corr:
@@ -279,29 +278,45 @@ class Harmony(Module):
                 if d > best_d:
                     best_c, best_d = c, d
             bar_chords.append(best_c if isinstance(best_c, dict) else {"label": "N"})
-        # relative major/minor: same pitch set, so let the harmony's behaviour pick the home chord
+        # final key choice: the profile alone confuses relative keys (same pitch set) and is pulled around by
+        # leakage (a tuned kick, noisy stems). Re-rank the top profile candidates and their relatives by
+        # profile score + how the chords behave: time on the tonic chord, tonic at phrase starts, bass on the
+        # tonic and how much of the chord time is diatonic to the key.
         key_evidence = None
-        if not overridden and rel_cand is not None:
-            ev_a, da = tonic_evidence(chords, bar_chords, tonic, minor, bass_pc)
-            ev_b, db_ = tonic_evidence(chords, bar_chords, rel_cand[1], rel_cand[2], bass_pc)
-            lab0 = f"{nice(NOTE_NAMES[tonic], minor)} {'minor' if minor else 'major'}"
-            # profile correlations of relative keys differ only by note weighting, so a profile lead counts
-            # for a little but the harmonic behaviour decides
-            if ev_b > ev_a + 0.05 + 0.5 * max(0.0, score - rel_cand[0] - 0.1):
-                score, tonic, minor = rel_cand
+        if not overridden:
+            prof = {(t_, m_): sc_ for sc_, t_, m_ in ks}
+            cands = []
+            for sc_, t_, m_ in ks[:3]:
+                for c_ in ((t_, m_), ((t_ + (3 if m_ else 9)) % 12, not m_)):
+                    if c_ not in cands:
+                        cands.append(c_)
+            if (tonic, minor) not in cands:
+                cands.append((tonic, minor))
+            rows = []
+            tot_t = sum(c["e"] - c["s"] for c in chords if "root" in c) or 1.0
+            for t_, m_ in cands:
+                ev_, d_ = tonic_evidence(chords, bar_chords, t_, m_, bass_pc)
+                sc_set = MODES["aeolian" if m_ else "ionian"]
+                dia = sum(c["e"] - c["s"] for c in chords if "root" in c and all(((c["root"] + i - t_) % 12) in sc_set
+                                                                                for i in QUALITIES[c["quality"]][0])) / tot_t
+                total = prof[(t_, m_)] + ev_ + 0.5 * dia
+                rows.append({"key": f"{nice(NOTE_NAMES[t_], m_)} {'minor' if m_ else 'major'}", "profile": prof[(t_, m_)],
+                             **d_, "diatonic_share": dia, "total": total, "_k": (t_, m_)})
+            rows.sort(key=lambda r: -r["total"])
+            best_r = rows[0]
+            if best_r["_k"] != (tonic, minor):
+                tonic, minor = best_r["_k"]
+                score = prof[(tonic, minor)]
                 mode, mode_scores, mode_conf = refine_mode(pcp, tonic, minor)
-                conf = float(np.clip(conf * 0.8 + (ev_b - ev_a), 0, 1))
-            elif abs(ev_b - ev_a) <= 0.05:
-                conf = min(conf, 0.5)  # genuinely ambiguous between relative keys
+            margin = rows[0]["total"] - rows[1]["total"] if len(rows) > 1 else 1.0
+            conf = float(np.clip(margin * 2.5 + 0.2, 0, 1))
             tname = NOTE_NAMES[tonic]
             label = f"{nice(tname, minor)} {MODE_LABEL.get(mode, mode)}"
             cam, ok = camelot(tname, minor)
             key = {"tonic": tname, "tonic_pc": tonic, "mode": mode, "mode_label": MODE_LABEL.get(mode, mode), "minor": minor,
                    "label": label, "camelot": cam, "open_key": ok, "confidence": conf, "mode_confidence": mode_conf,
                    "overridden": overridden}
-            key_evidence = [{"key": lab0, **da, "score": ev_a},
-                            {"key": f"{nice(NOTE_NAMES[rel_cand[1]], rel_cand[2])} {'minor' if rel_cand[2] else 'major'}", **db_,
-                             "score": ev_b}]
+            key_evidence = [{k: v for k, v in r.items() if k != "_k"} for r in rows[:4]]
         for c in chords:
             if "root" in c:
                 c["roman"] = roman(c["root"], c["quality"], tonic, mode)

@@ -83,7 +83,9 @@ export const PANELS = {
     if (!items) return [missing(ctx.R, 'report', ctx.state)];
     const out = [];
     if (ctx.R.report.summary) out.push(h('p', {}, ctx.R.report.summary));
+    let section = null;
     for (const it of items) {
+      if (it.section && it.section !== section) { section = it.section; out.push(h('h3', {}, section)); }
       out.push(h('div', { class: 'report-item' },
         h('h4', {}, it.title, ' ', it.confidence != null ? confBadge(it.confidence) : ''),
         h('p', {}, it.text),
@@ -91,6 +93,8 @@ export const PANELS = {
           ? h('a', { href: '#', onclick: (ev) => { ev.preventDefault(); ctx.jump(e.t, e.t_end, e.lane); } }, `▶ ${e.label}${e.value != null ? ` = ${e.value}` : ''}`)
           : h('span', { style: { marginRight: '8px' } }, `${e.label}${e.value != null ? ` = ${e.value}` : ''}`)))));
     }
+    for (const c of ctx.R.report.caveats || []) out.push(h('div', { class: 'note' }, `⚠ ${c}`));
+    out.push(h('div', { class: 'small' }, h('a', { href: `/api/tracks/${ctx.track}/report.html`, target: '_blank' }, 'Open the self-contained HTML report ↗')));
     return out;
   },
 
