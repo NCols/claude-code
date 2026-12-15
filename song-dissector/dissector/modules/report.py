@@ -21,6 +21,10 @@ def ev(label, value, t=None, t_end=None, lane=None):
     return d
 
 
+def wobble_time(B):
+    return float(sum(x["e"] - x["s"] for x in B.get("lfo_segments") or []))
+
+
 def fmt(x, n=1):
     return "–" if x is None else f"{x:.{n}f}"
 
@@ -32,7 +36,7 @@ class Report(Module):
     deps = ("tempo",)
     optional_deps = ("preprocess", "genre", "drums", "groove", "kick", "harmony", "bass", "lead", "acid", "structure",
                      "mix", "sounddesign", "separation")
-    version = "3"
+    version = "4"
 
     def default_params(self, preset):
         return {}
@@ -48,6 +52,12 @@ class Report(Module):
 
         G = R.get("genre")
         bpm = T["bpm"]
+        P_dur = float((R.get("preprocess") or {}).get("duration") or (T["beats"][-1] if T.get("beats") else 0.0))
+        SDel = (R.get("sounddesign") or {}).get("elements", {})
+        bass_dist = (R.get("bass") or {}).get("distortion_desc", "")
+        if SDel.get("bass", {}).get("desc"):
+            # sound design measures harmonics relative to each note's pitch (more reliable than the band ratio)
+            bass_dist = SDel["bass"]["desc"].split(": ", 1)[1].split(" (upper")[0]
         # ------------------------------------------------------------------ tempo & feel
         txt = f"{bpm:.1f} BPM in {T['time_signature']}"
         if G:
@@ -172,12 +182,15 @@ class Report(Module):
         B = R.get("bass")
         if B and B.get("notes"):
             text = (f"Bass range {midi_name(B['range'][0])}–{midi_name(B['range'][1])}, {B['notes_per_bar']:.1f} notes per bar, "
-                    f"{B['rhythm_desc']}; {B['distortion_desc']}.")
+                    f"{B['rhythm_desc']}; {bass_dist}.")
             if B.get("sub_share") is not None:
                 text += f" {B['sub_share'] * 100:.0f}% of its energy is pure sub (< 60 Hz)."
             if B.get("lfo_segments"):
-                w = B["lfo_segments"][0]
-                text += f" Wobble: {w['rate_hz']:.2f} Hz = {w['division']} ({w['sync_error_pct']:+.1f}% off the grid), tempo-synced modulation."
+                w = max(B["lfo_segments"], key=lambda x: x["e"] - x["s"])
+                wt = wobble_time(B)
+                kind = ("tempo-synced wobble" if wt >= max(8.0, 0.05 * P_dur)
+                        else f"only brief wobble moments ({wt:.1f} s in total), not a wobble bass")
+                text += f" Wobble: {w['rate_hz']:.2f} Hz = {w['division']} ({w['sync_error_pct']:+.1f}% off the grid) – {kind}."
             if "off the beat" in B["rhythm_desc"] and int(B["rhythm_desc"].split("%")[0].split()[-1]) > 60:
                 text += " An off-beat bass answers the on-beat kick, so the two never collide and the low end alternates kick-bass-kick-bass."
             n0 = B["notes"][0]
@@ -252,10 +265,10 @@ class Report(Module):
         sep = R.get("separation")
         if sep:
             caveats += sep.get("notes", [])
-        summary = self.summary(R, items)
+        summary = self.summary(R, items, P_dur)
         return {"summary": summary, "items": items, "caveats": caveats}
 
-    def summary(self, R, items):
+    def summary(self, R, items, P_dur):
         T = R["tempo"]
         parts = [f"{T['bpm']:.0f} BPM"]
         if R.get("harmony"):
@@ -266,7 +279,7 @@ class Report(Module):
         hooks = []
         M = R.get("mix")
         if M and M.get("sidechain") and 3 <= M["sidechain"]["depth_db"] <= 20 and M["sidechain"]["confidence"] >= 0.4:
-            hooks.append("a deep sidechain pump")
+            hooks.append(("a deep" if M["sidechain"]["depth_db"] >= 6 else "a gentle") + " sidechain pump")
         A = R.get("acid")
         if A and A["acid_score"] > 0.5:
             hooks.append("an acid line")
@@ -274,7 +287,7 @@ class Report(Module):
         if L and L.get("arps"):
             hooks.append("16th-note arpeggios")
         B = R.get("bass")
-        if B and B.get("lfo_segments"):
+        if B and B.get("lfo_segments") and wobble_time(B) >= max(8.0, 0.05 * P_dur):
             hooks.append("a tempo-synced wobble bass")
         S = R.get("structure")
         if S:

@@ -119,7 +119,39 @@ full pipeline runs on the **mix**, including Demucs, and is scored against that 
 
 All five use a distorted bass, a detuned pad, a quiet 16th-note arp, sidechain, risers and rolls.
 
-RESULTS_TABLE
+| metric | base | swing | fast | slow_major | acid |
+|---|---|---|---|---|---|
+| Tempo: BPM error | +0.000 | +0.000 | +0.003 | -0.015 | +0.000 |
+| Beat F (±70 ms) | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| Downbeat F | 0.99 | 0.99 | 0.99 | 1.00 | 0.99 |
+| Mean abs beat offset (ms) | 0.1 | 0.1 | 2.1 | 2.7 | 0.1 |
+| Drums: any-onset F | 0.92 | 0.85 | 0.90 | 0.93 | 0.91 |
+| Drums: mean class F | 0.90 | 0.92 | 0.89 | 0.95 | 0.76 |
+| Kick pitch error (cents) | +2 | +2 | +96 | +0 | +14 |
+| Swing 16th true → est | 0.5 → 0.5 | 0.6 → 0.6 | 0.5 → 0.494 | 0.5 → 0.5 | 0.5 → 0.5 |
+| Hat offset true → est (ms) | 8.0 → 7.86 | 0 → 0.15 | -5 → -2.57 | 12 → 12.04 | 8.0 → 7.82 |
+| Key correct | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Chord root accuracy | 0.93 | 0.94 | 0.93 | 0.92 | 0.78 |
+| Bass note F | 1.00 | 1.00 | 1.00 | 1.00 | 0.89 |
+| Lead note F | 0.52 | 0.52 | 0.42 | 0.57 | 0.46 |
+| Lead onset F | 0.73 | 0.78 | 0.71 | 0.72 | 0.71 |
+| Acid score (only 'acid' is acid) | 0.16 | 0.17 | 0.22 | 0.09 | 0.82 |
+| Structure boundary F | 0.89 | 0.89 | 0.89 | 0.89 | 0.89 |
+| Section function accuracy | 0.97 | 0.97 | 0.81 | 0.97 | 0.97 |
+| Sidechain depth true → est (dB) | 9.0 → 4.8 | 9.0 → 6.4 | 6 → 1.9 | 12 → 5.9 | 9.0 → 2.1 |
+| Sidechain release true → est (ms) | 180.0 → 122 | 180.0 → 129 | 180.0 → 10 | 180.0 → 173 | 180.0 → 15 |
+
+Per drum class F (±30 ms):
+
+| case | kick | clap | snare | hat_closed | hat_open | perc |
+|---|---|---|---|---|---|---|
+| base | 0.94 | 0.91 | 0.74 | 0.90 | 0.98 | 0.91 |
+| swing | 0.97 | 0.78 | 0.86 | 0.90 | 0.98 | 1.00 |
+| fast | 0.93 | 0.94 | 0.79 | 0.85 | 0.97 | 0.86 |
+| slow_major | 0.98 | 0.96 | 0.91 | 0.90 | 0.98 | 0.96 |
+| acid | 0.96 | 0.82 | 0.89 | 0.90 | 0.98 | 0.00 |
+
+A real-track run (the Vitalic reference) is written up in [eval/RESULTS.md](eval/RESULTS.md).
 
 Matching windows:
 - **Beats:** ±70 ms F-measure.
