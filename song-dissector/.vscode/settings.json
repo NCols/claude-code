@@ -1,0 +1,28 @@
+{
+  "python.defaultInterpreterPath": "${workspaceFolder}\\.venv\\Scripts\\python.exe",
+  "python.terminal.activateEnvironment": true,
+  "python.testing.pytestEnabled": true,
+  "python.testing.unittestEnabled": false,
+  "python.testing.pytestArgs": ["tests", "-q"],
+  "terminal.integrated.env.windows": {
+    "TORCH_HOME": "${workspaceFolder}\\models\\torch",
+    "PATH": "${workspaceFolder}\\tools\\ffmpeg\\bin;${env:PATH}"
+  },
+  "files.exclude": {
+    "**/__pycache__": true,
+    ".pytest_cache": true
+  },
+  "search.exclude": {
+    ".venv": true,
+    "tools": true,
+    "models": true,
+    "third_party": true,
+    "library": true
+  },
+  "files.watcherExclude": {
+    "**/.venv/**": true,
+    "**/tools/**": true,
+    "**/models/**": true,
+    "**/library/**": true
+  }
+}

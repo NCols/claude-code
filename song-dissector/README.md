@@ -201,6 +201,20 @@ Reference track (Vitalic, "Follow Me" intro, 186 s MP3), which has no ground tru
 - The UI is plain ES modules in `web/js` (no build step).
 - `CLAUDE.md` has notes for continuing development with Claude Code.
 
+### VS Code
+
+Run `setup.bat` once, then open the folder in VS Code (*File → Open Folder*). `.vscode/` already holds:
+
+- **Interpreter.** It points to `.venv\Scripts\python.exe`. If VS Code asks, pick it: *Python: Select Interpreter*.
+- **Terminal environment.** New terminals get `ffmpeg` from `tools\ffmpeg\bin` on PATH and
+  `TORCH_HOME=models\torch`.
+- **Run and Debug (F5).** Three launch targets:
+  - **Server**: open http://127.0.0.1:8765 yourself.
+  - **Analyze a file**: asks for a path.
+  - **Synthetic eval**.
+- **Testing panel.** Runs pytest on `tests/`.
+- **Recommended extensions.** Python, Python Debugger, Claude Code.
+
 ## Licenses
 
 **This project.** No license file has been added yet: pick one before sharing the code. Third-party models and code keep their own licenses:

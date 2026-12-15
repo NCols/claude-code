@@ -1,0 +1,51 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Server (http://127.0.0.1:8765)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "server",
+      "args": ["--host", "127.0.0.1", "--port", "8765"],
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "TORCH_HOME": "${workspaceFolder}\\models\\torch",
+        "PATH": "${workspaceFolder}\\tools\\ffmpeg\\bin;${env:PATH}"
+      },
+      "justMyCode": true
+    },
+    {
+      "name": "Analyze a file (asks for path)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "dissector",
+      "args": ["analyze", "${input:audioFile}"],
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "TORCH_HOME": "${workspaceFolder}\\models\\torch",
+        "PATH": "${workspaceFolder}\\tools\\ffmpeg\\bin;${env:PATH}"
+      },
+      "justMyCode": true
+    },
+    {
+      "name": "Synthetic eval (all modules)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}\\eval\\run_eval.py",
+      "args": ["--modules", "tempo,drums,harmony,bass,lead,acid,kick,groove,structure,mix"],
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "TORCH_HOME": "${workspaceFolder}\\models\\torch",
+        "PATH": "${workspaceFolder}\\tools\\ffmpeg\\bin;${env:PATH}"
+      },
+      "justMyCode": true
+    }
+  ],
+  "inputs": [
+    {
+      "id": "audioFile",
+      "type": "promptString",
+      "description": "Path to an audio file (mp3/wav/flac)"
+    }
+  ]
+}
