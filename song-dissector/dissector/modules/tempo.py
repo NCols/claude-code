@@ -295,7 +295,6 @@ class Tempo(Module):
 
         # ---- tempo statistics (on tracked beats only)
         ibi = np.diff(beats)
-        bpm_beat = 60.0 / ibi
         bpm = float(60.0 / np.median(ibi))
         wb = window_bpms(beats)
         drift = float(wb.max() - wb.min()) if len(wb) else 0.0

@@ -72,10 +72,20 @@ def _demucs_model(name: str):
         from demucs.pretrained import get_model
     except ImportError as e:
         raise MLUnavailable(f"demucs not installed: {e}")
+    import os
+
+    # weights are downloaded once by setup; never hit the network at analysis time
+    prev = os.environ.get("HF_HUB_OFFLINE")
+    os.environ["HF_HUB_OFFLINE"] = "1"
     try:
         m = get_model(name)
     except Exception as e:
         raise MLUnavailable(f"demucs model {name} unavailable: {e}")
+    finally:
+        if prev is None:
+            os.environ.pop("HF_HUB_OFFLINE", None)
+        else:
+            os.environ["HF_HUB_OFFLINE"] = prev
     m.eval()
     return m
 
@@ -155,7 +165,11 @@ def _larsnet():
         from larsnet import LarsNet  # type: ignore
     finally:
         sys.path.remove(str(code))
-    return LarsNet(wiener_filter=True, wiener_exponent=1.0, config=str(tmp_cfg), device=torch_device())
+    import contextlib
+    import io
+
+    with contextlib.redirect_stdout(io.StringIO()):
+        return LarsNet(wiener_filter=True, wiener_exponent=1.0, config=str(tmp_cfg), device=torch_device())
 
 
 def larsnet_separate(drums: np.ndarray, sr: int) -> dict[str, np.ndarray]:
@@ -168,7 +182,11 @@ def larsnet_separate(drums: np.ndarray, sr: int) -> dict[str, np.ndarray]:
     x = resample(drums, sr, net.sr) if sr != net.sr else drums
     if x.ndim == 1:
         x = np.stack([x, x])
-    out = net(torch.from_numpy(np.ascontiguousarray(x, dtype=np.float32)))
+    import contextlib
+    import io
+
+    with contextlib.redirect_stdout(io.StringIO()):
+        out = net(torch.from_numpy(np.ascontiguousarray(x, dtype=np.float32)))
     res = {}
     for k, v in out.items():
         y = v.cpu().numpy().astype(np.float32)
@@ -179,8 +197,8 @@ def larsnet_separate(drums: np.ndarray, sr: int) -> dict[str, np.ndarray]:
 # ----------------------------------------------------------------------------- torchcrepe
 
 def crepe_f0(x: np.ndarray, sr: int, fmin: float = 30.0, fmax: float = 1000.0, hop_s: float = 0.01,
-             model: str = "full", batch: int = 2048) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Returns (times, f0_hz, periodicity in [0,1])."""
+             model: str = "auto", batch: int = 2048) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Returns (times, f0_hz, periodicity in [0,1]). model "auto" = full on CUDA, tiny on CPU (~15x faster)."""
     try:
         import torch
         import torchcrepe
@@ -190,14 +208,28 @@ def crepe_f0(x: np.ndarray, sr: int, fmin: float = 30.0, fmax: float = 1000.0, h
 
     mono = x.mean(0) if x.ndim == 2 else x
     y = resample(mono, sr, 16000)
+    # digital silence makes CREPE's per-frame normalisation divide 0/0 -> NaN, which the Viterbi decoder
+    # then spreads over the whole track: add inaudible dither
+    y = y + np.random.default_rng(0).standard_normal(len(y)) * 1e-6
     hop = int(round(hop_s * 16000))
     audio = torch.from_numpy(y.astype(np.float32))[None]
     dev = torch_device()
+    if model == "auto":
+        model = "full" if dev == "cuda" else "tiny"
+    # CREPE's lowest pitch bin is 31.7 Hz (B0 is 30.9 Hz); a lower fmin indexes out of range and returns -inf
+    fmin = max(float(fmin), 32.0)
     with torch.no_grad():
         f0, per = torchcrepe.predict(audio, 16000, hop, fmin, fmax, model, return_periodicity=True,
-                                     batch_size=batch, device=dev, decoder=torchcrepe.decode.viterbi)
+                                     batch_size=batch, device=dev, decoder=torchcrepe.decode.weighted_argmax)
     f0 = f0[0].cpu().numpy()
     per = per[0].cpu().numpy()
+    f0 = np.nan_to_num(f0)
+    per = np.nan_to_num(per)
+    # weighted-argmax + 5-frame median on log-f0 instead of torchcrepe's Viterbi: its banded transition
+    # (max ~11 bins / frame) turns legato jumps into glides, and it returned all -inf on some real stems
+    from scipy.ndimage import median_filter
+
+    f0 = np.exp(median_filter(np.log(np.maximum(f0, 1.0)), size=5, mode="nearest"))
     per = torchcrepe.filter.median(torch.from_numpy(per)[None], 3)[0].numpy()
     t = np.arange(len(f0)) * hop / 16000
     return t, f0, per

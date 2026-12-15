@@ -20,6 +20,8 @@ WEB_DIR = APP_DIR / "web"
 
 # Keep torch hub downloads (Demucs weights) inside the app folder.
 os.environ.setdefault("TORCH_HOME", str(MODELS_DIR / "torch"))
+os.environ.setdefault("HF_HOME", str(MODELS_DIR / "hf"))
+os.environ.setdefault("TQDM_DISABLE", "1")
 
 
 def ffmpeg_exe() -> str:

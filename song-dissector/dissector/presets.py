@@ -18,7 +18,7 @@ BASE = {
     "snare_band": (150, 4000),
     "hat_band": (6000, 16000),
     "open_hat_min_s": 0.12,       # hat decay longer than this => open hat
-    "onset_delta": 0.08,          # peak-picking threshold (normalised novelty units)
+    "onset_delta": 0.06,          # peak-picking threshold (normalised novelty units)
     "sub_cutoff": 60.0,           # sub / mid-bass split
     "bass_fmax": 400.0,
     "expect_wobble": False,

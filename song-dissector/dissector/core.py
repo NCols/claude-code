@@ -264,7 +264,9 @@ def topo_order(targets: list[str] | None = None) -> list[str]:
         if n in stack:
             raise RuntimeError(f"dependency cycle at {n}")
         cls = REGISTRY[n]
-        for d in (*cls.deps, *cls.optional_deps):
+        # preset-dependent modules run after genre detection (ordering only; not part of the cache key)
+        order_deps = ("genre",) if cls.uses_preset and n != "genre" and "genre" in REGISTRY else ()
+        for d in (*cls.deps, *cls.optional_deps, *order_deps):
             if d in REGISTRY:
                 visit(d, (*stack, n))
         seen.add(n)
